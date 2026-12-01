@@ -3,7 +3,7 @@ import { HydratedDocument } from 'mongoose';
 
 export type PacienteDocument = HydratedDocument<Paciente>;
 
-@Schema({ collection: 'pacientes' })
+@Schema({ collection: 'pacientes', timestamps: true })
 export class Paciente {
     @Prop({ 
         required: true,
@@ -31,5 +31,15 @@ export class Paciente {
         default: true
     })
     ativo: boolean;
+    @Prop({
+        default: 0,
+        min: 0,
+    })
+    totalConsultasRealizadas: number;
+
+    @Prop({
+        default: null,
+    })
+    deletedAt: Date;
 }
 export const PacienteSchema = SchemaFactory.createForClass(Paciente);

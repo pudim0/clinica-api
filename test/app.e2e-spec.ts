@@ -23,6 +23,13 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  it('rejects an invalid appointment status on PATCH', () => {
+    return request(app.getHttpServer())
+      .patch('/consultas/665f1a2b3c4d5e6f78901234')
+      .send({ status: 'Inexistente' })
+      .expect(400);
+  });
+
   afterEach(async () => {
     await app.close();
   });

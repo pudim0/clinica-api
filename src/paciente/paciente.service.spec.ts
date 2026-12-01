@@ -4,6 +4,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { vi } from 'vitest';
 import { PacienteService } from './paciente.service.js';
 import { Paciente } from './schemas/paciente.schema.js';
+import { Consulta } from '../consulta/schemas/consulta.schema.js';
 
 describe('PacienteService', () => {
   let service: PacienteService;
@@ -11,6 +12,10 @@ describe('PacienteService', () => {
     create: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
+    findByIdAndUpdate: ReturnType<typeof vi.fn>;
+  };
+  let consultaModel: {
+    findOne: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -18,6 +23,10 @@ describe('PacienteService', () => {
       create: vi.fn(),
       find: vi.fn(),
       findById: vi.fn(),
+      findByIdAndUpdate: vi.fn(),
+    };
+    consultaModel = {
+      findOne: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -26,6 +35,10 @@ describe('PacienteService', () => {
         {
           provide: getModelToken(Paciente.name),
           useValue: model,
+        },
+        {
+          provide: getModelToken(Consulta.name),
+          useValue: consultaModel,
         },
       ],
     }).compile();
@@ -70,6 +83,7 @@ describe('PacienteService', () => {
     ).resolves.toBe(pacientes);
 
     expect(model.find).toHaveBeenCalledWith({
+      ativo: true,
       convenio: 'Particular',
       nome: { $regex: 'ana', $options: 'i' },
     });
@@ -95,6 +109,55 @@ describe('PacienteService', () => {
 
     await expect(service.findOne('missing-id')).rejects.toThrow(
       new NotFoundException('Paciente não encontrado'),
+    );
+  });
+
+  it('updates a patient with validation and returns 404 when missing', async () => {
+    const paciente = { _id: 'patient-id', nome: 'Ana Silva' };
+    model.findByIdAndUpdate.mockResolvedValue(paciente);
+
+    await expect(
+      service.update('patient-id', { nome: 'Ana Souza' }),
+    ).resolves.toBe(paciente);
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      'patient-id',
+      { $set: { nome: 'Ana Souza' } },
+      { new: true, runValidators: true },
+    );
+
+    model.findByIdAndUpdate.mockResolvedValue(null);
+    await expect(
+      service.update('missing-id', { nome: 'Ana Souza' }),
+    ).rejects.toThrow(new NotFoundException('Paciente não encontrado'));
+  });
+
+  it('soft-deletes a patient and prevents deletion with scheduled appointments', async () => {
+    model.findById.mockResolvedValue({ _id: 'patient-id', ativo: true });
+    consultaModel.findOne.mockResolvedValue(null);
+    model.findByIdAndUpdate.mockResolvedValue({ _id: 'patient-id', ativo: false });
+
+    await expect(service.remove('patient-id')).resolves.toBeUndefined();
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      'patient-id',
+      { $set: { ativo: false, deletedAt: expect.any(Date) } },
+      { new: true, runValidators: true },
+    );
+
+    consultaModel.findOne.mockResolvedValue({ status: 'Agendada' });
+    await expect(service.remove('patient-id')).rejects.toThrow(
+      'Não é possível remover o paciente, pois ele possui consultas agendadas',
+    );
+  });
+
+  it('reactivates a patient with an atomic update', async () => {
+    const paciente = { _id: 'patient-id', ativo: true };
+    model.findByIdAndUpdate.mockResolvedValue(paciente);
+
+    await expect(service.reativar('patient-id')).resolves.toBe(paciente);
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      'patient-id',
+      { $set: { ativo: true, deletedAt: null } },
+      { new: true, runValidators: true },
     );
   });
 });

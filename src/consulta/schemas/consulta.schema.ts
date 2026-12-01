@@ -3,7 +3,7 @@ import { HydratedDocument, Types } from 'mongoose';
 
 export type ConsultaDocument = HydratedDocument<Consulta>;
 
-@Schema({ collection: 'consultas' })
+@Schema({ collection: 'consultas', timestamps: true })
 export class Consulta {
   @Prop({
     required: true,
@@ -34,6 +34,20 @@ export class Consulta {
     default: 'Agendada',
   })
   status: string;
+
+  @Prop({
+    trim: true,
+  })
+  observacoesMedicas: string
+  @Prop({
+    default: null,
+  })
+  deletedAt: Date;
+
+  @Prop({
+    default: false,
+  })
+  erroCadastro: boolean;
 }
 
 export const ConsultaSchema =

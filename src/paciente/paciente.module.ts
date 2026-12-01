@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { PacienteController } from './paciente.controller.js';
 import { PacienteService } from './paciente.service.js';
 import { Paciente, PacienteSchema } from './schemas/paciente.schema.js';
+import { Consulta, ConsultaSchema } from '../consulta/schemas/consulta.schema.js';
 
 @Module({
   imports: [
@@ -11,6 +12,10 @@ import { Paciente, PacienteSchema } from './schemas/paciente.schema.js';
       {
         name: Paciente.name,
         schema: PacienteSchema,
+      },
+      {
+        name: Consulta.name,
+        schema: ConsultaSchema,
       },
     ]),
   ],

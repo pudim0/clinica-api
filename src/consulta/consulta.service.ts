@@ -1,20 +1,17 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-
-import {
-  Consulta,
-  ConsultaDocument,
-} from './schemas/consulta.schema.js';
-
+import { Paciente, PacienteDocument } from '../paciente/schemas/paciente.schema.js';
 import { CreateConsultaDto } from './dto/create-consulta.dto.js';
 import { FilterConsultaDto } from './dto/filter-consulta.dto.js';
+import { UpdateConsultaDto } from './dto/update-consulta.dto.js';
+import { Consulta, ConsultaDocument } from './schemas/consulta.schema.js';
 
 @Injectable()
 export class ConsultaService {
@@ -23,13 +20,13 @@ export class ConsultaService {
   constructor(
     @InjectModel(Consulta.name)
     private readonly consultaModel: Model<ConsultaDocument>,
+    @InjectModel(Paciente.name)
+    private readonly pacienteModel: Model<PacienteDocument>,
   ) {}
 
   async create(dto: CreateConsultaDto) {
     try {
-      const consulta = await this.consultaModel.create(dto);
-
-      return consulta;
+      return await this.consultaModel.create(dto);
     } catch (error) {
       if (
         typeof error === 'object' &&
@@ -40,49 +37,34 @@ export class ConsultaService {
         this.logger.warn(
           'Tentativa de cadastrar código de atendimento duplicado',
         );
-
-        throw new ConflictException(
-          'Código de atendimento já cadastrado',
-        );
+        throw new ConflictException('Código de atendimento já cadastrado');
       }
 
-      this.logger.error(
-        'Erro ao cadastrar consulta',
-        error,
-      );
-
+      this.logger.error('Erro ao cadastrar consulta', error);
       throw error;
     }
   }
 
   async findAll(dto: FilterConsultaDto) {
-    const {
-      status,
-      minValor,
-      maxValor,
-      page = 1,
-      limit = 10,
-    } = dto;
-
-    const filter: any = {};
+    const { status, minValor, maxValor, page = 1, limit = 10 } = dto;
+    const filter: Record<string, unknown> = {};
 
     if (status) {
       filter.status = status;
     }
 
-    if (
-      minValor !== undefined ||
-      maxValor !== undefined
-    ) {
-      filter.valorCobrado = {};
+    if (minValor !== undefined || maxValor !== undefined) {
+      const valorCobrado: Record<string, number> = {};
 
       if (minValor !== undefined) {
-        filter.valorCobrado.$gte = minValor;
+        valorCobrado.$gte = minValor;
       }
 
       if (maxValor !== undefined) {
-        filter.valorCobrado.$lte = maxValor;
+        valorCobrado.$lte = maxValor;
       }
+
+      filter.valorCobrado = valorCobrado;
     }
 
     return this.consultaModel
@@ -94,16 +76,115 @@ export class ConsultaService {
   }
 
   async findOne(id: string) {
-    const consulta = await this.consultaModel
-      .findById(id)
-      .select('-__v');
+    const consulta = await this.consultaModel.findById(id).select('-__v');
 
     if (!consulta) {
-      throw new NotFoundException(
-        'Consulta não encontrada',
-      );
+      throw new NotFoundException('Consulta não encontrada');
     }
 
     return consulta;
+  }
+
+  async update(id: string, dto: UpdateConsultaDto) {
+    if (dto.status !== undefined) {
+      throw new BadRequestException(
+        'Use as rotas de finalizar ou cancelar para alterar o status da consulta',
+      );
+    }
+
+    const consulta = await this.consultaModel.findByIdAndUpdate(
+      id,
+      { $set: dto },
+      { new: true, runValidators: true },
+    );
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    return consulta;
+  }
+
+  async finalizar(id: string, observacoesMedicas?: string) {
+    const consulta = await this.consultaModel.findById(id);
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    if (consulta.status !== 'Agendada') {
+      throw new BadRequestException(
+        'Apenas consultas agendadas podem ser finalizadas',
+      );
+    }
+
+    const paciente = await this.pacienteModel.findById(consulta.pacienteId);
+
+    if (!paciente) {
+      throw new BadRequestException(
+        'A consulta referencia um paciente inexistente',
+      );
+    }
+
+    const consultaAtualizada = await this.consultaModel.findOneAndUpdate(
+      { _id: id, status: 'Agendada' },
+      {
+        $set: {
+          status: 'Realizada',
+          observacoesMedicas,
+        },
+      },
+      { new: true, runValidators: true },
+    );
+
+    if (!consultaAtualizada) {
+      throw new BadRequestException(
+        'A consulta não está mais agendada para finalização',
+      );
+    }
+
+    await this.pacienteModel.findByIdAndUpdate(consulta.pacienteId, {
+      $inc: { totalConsultasRealizadas: 1 },
+    });
+
+    return consultaAtualizada;
+  }
+
+  async cancelar(id: string) {
+    const consulta = await this.consultaModel.findOneAndUpdate(
+      { _id: id, status: 'Agendada' },
+      { $set: { status: 'Cancelada' } },
+      { new: true, runValidators: true },
+    );
+
+    if (consulta) {
+      return consulta;
+    }
+
+    const existente = await this.consultaModel.findById(id);
+
+    if (!existente) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    throw new BadRequestException(
+      'Apenas consultas agendadas podem ser canceladas',
+    );
+  }
+
+  async remove(id: string) {
+    const consulta = await this.consultaModel.findById(id);
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    if (consulta.status !== 'Agendada' || consulta.erroCadastro !== true) {
+      throw new BadRequestException(
+        'A exclusão física só é permitida para consultas agendadas marcadas com erro de cadastro',
+      );
+    }
+
+    await this.consultaModel.findByIdAndDelete(id);
   }
 }

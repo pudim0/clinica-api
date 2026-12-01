@@ -3,8 +3,10 @@ import {
   IsMongoId,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsString,
   Min,
+  IsBoolean,
 } from 'class-validator';
 
 export class CreateConsultaDto {
@@ -24,4 +26,8 @@ export class CreateConsultaDto {
 
   @IsEnum(['Agendada', 'Realizada', 'Cancelada'])
   status: string;
+
+  @IsOptional()
+  @IsBoolean()
+  erroCadastro?: boolean;
 }

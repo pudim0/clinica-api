@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { MedicoService } from './medico.service.js';
 import { Medico } from './schemas/medico.schema.js';
+import { Consulta } from '../consulta/schemas/consulta.schema.js';
 
 describe('MedicoService', () => {
   let service: MedicoService;
@@ -11,6 +12,11 @@ describe('MedicoService', () => {
     create: ReturnType<typeof vi.fn>;
     find: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
+    findByIdAndUpdate: ReturnType<typeof vi.fn>;
+    findByIdAndDelete: ReturnType<typeof vi.fn>;
+  };
+  let consultaModel: {
+    findOne: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -18,6 +24,11 @@ describe('MedicoService', () => {
       create: vi.fn(),
       find: vi.fn(),
       findById: vi.fn(),
+      findByIdAndUpdate: vi.fn(),
+      findByIdAndDelete: vi.fn(),
+    };
+    consultaModel = {
+      findOne: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -26,6 +37,10 @@ describe('MedicoService', () => {
         {
           provide: getModelToken(Medico.name),
           useValue: model,
+        },
+        {
+          provide: getModelToken(Consulta.name),
+          useValue: consultaModel,
         },
       ],
     }).compile();
@@ -107,5 +122,47 @@ describe('MedicoService', () => {
     await expect(service.findOne('missing-id')).rejects.toThrow(
       new NotFoundException('Médico não encontrado'),
     );
+  });
+
+  it('updates a doctor with schema validation', async () => {
+    const medico = { _id: 'doctor-id', valorConsulta: 275 };
+    model.findByIdAndUpdate.mockResolvedValue(medico);
+
+    await expect(
+      service.update('doctor-id', { valorConsulta: 275 }),
+    ).resolves.toBe(medico);
+    expect(model.findByIdAndUpdate).toHaveBeenCalledWith(
+      'doctor-id',
+      { $set: { valorConsulta: 275 } },
+      { new: true, runValidators: true },
+    );
+  });
+
+  it('blocks deleting protected doctors or doctors referenced by appointments', async () => {
+    model.findById.mockResolvedValue({ _id: 'doctor-id', protegido: true });
+
+    await expect(service.remove('doctor-id')).rejects.toThrow(
+      'Registro protegido do sistema não pode ser excluído',
+    );
+    expect(consultaModel.findOne).not.toHaveBeenCalled();
+
+    model.findById.mockResolvedValue({ _id: 'doctor-id', protegido: false });
+    consultaModel.findOne.mockResolvedValue({ medicoId: 'doctor-id' });
+    await expect(service.remove('doctor-id')).rejects.toThrow(
+      'Médico possui consultas vinculadas e não pode ser removido',
+    );
+    expect(model.findByIdAndDelete).not.toHaveBeenCalled();
+  });
+
+  it('hard-deletes a doctor without protected or related records', async () => {
+    model.findById.mockResolvedValue({ _id: 'doctor-id', protegido: false });
+    consultaModel.findOne.mockResolvedValue(null);
+    model.findByIdAndDelete.mockResolvedValue({ _id: 'doctor-id' });
+
+    await expect(service.remove('doctor-id')).resolves.toBeUndefined();
+    expect(consultaModel.findOne).toHaveBeenCalledWith({
+      medicoId: 'doctor-id',
+    });
+    expect(model.findByIdAndDelete).toHaveBeenCalledWith('doctor-id');
   });
 });

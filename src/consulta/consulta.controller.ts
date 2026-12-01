@@ -7,11 +7,15 @@ import {
   Param,
   Post,
   Query,
+  Patch,
+  Delete,
 } from '@nestjs/common';
 
 import { ConsultaService } from './consulta.service.js';
 import { CreateConsultaDto } from './dto/create-consulta.dto.js';
 import { FilterConsultaDto } from './dto/filter-consulta.dto.js';
+import { UpdateConsultaDto } from './dto/update-consulta.dto.js';
+import { FinalizarConsultaDto } from './dto/finalizar-consulta.dto.js';
 
 @Controller('consultas')
 export class ConsultaController {
@@ -33,5 +37,29 @@ export class ConsultaController {
   @Get(':id')
   async findOne(@Param('id') id: string) {
     return this.consultaService.findOne(id);
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() dto: UpdateConsultaDto) {
+    return this.consultaService.update(id, dto);
+  }
+
+  @Patch(':id/finalizar')
+  async finalizar(
+    @Param('id') id: string,
+    @Body() dto: FinalizarConsultaDto,
+  ) {
+    return this.consultaService.finalizar(id, dto.observacoesMedicas);
+  }
+
+  @Patch(':id/cancelar')
+  async cancelar(@Param('id') id: string) {
+    return this.consultaService.cancelar(id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id') id: string) {
+    await this.consultaService.remove(id);
   }
 }
