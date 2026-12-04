@@ -6,6 +6,9 @@ import {
   IsOptional,
   IsString,
   Min,
+  IsEmail,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class CreatePacienteDto {
@@ -28,4 +31,12 @@ export class CreatePacienteDto {
   @IsOptional()
   @IsBoolean()
   ativo?: boolean;
+
+  @IsEmail()
+email: string;
+
+@IsString()
+@MinLength(8)
+@MaxLength(72)
+senha: string;
 }

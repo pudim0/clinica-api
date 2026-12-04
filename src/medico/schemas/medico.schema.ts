@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
+import * as bcrypt from 'bcrypt';
 
 export type MedicoDocument = HydratedDocument<Medico>;
 
@@ -39,6 +40,26 @@ export class Medico {
     default: false,
   })
   protegido: boolean;
+
+  @Prop({
+    required:true,
+    unique: true,
+    lowercase: true,
+    trim: true,
+  })
+  email: string;
+  @Prop({
+    required: true,
+    trim: true,
+  })
+  senha: string;
 }
 
 export const MedicoSchema = SchemaFactory.createForClass(Medico);
+
+MedicoSchema.pre('save', async function() {
+  if (!this.isModified('senha')) return;
+
+  const salt = await bcrypt.genSalt();
+  this.senha = await bcrypt.hash(this.senha, salt);
+})

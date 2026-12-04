@@ -7,7 +7,10 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Consulta, ConsultaDocument } from '../consulta/schemas/consulta.schema.js';
+import {
+  Consulta,
+  ConsultaDocument,
+} from '../consulta/schemas/consulta.schema.js';
 import { CreatePacienteDto } from './dto/create-paciente.dto.js';
 import { FilterPacienteDto } from './dto/filter-paciente.dto.js';
 import { UpdatePacienteDto } from './dto/update-paciente.dto.js';
@@ -24,23 +27,14 @@ export class PacienteService {
     private readonly consultaModel: Model<ConsultaDocument>,
   ) {}
 
-  async create(dto: CreatePacienteDto) {
-    try {
-      return await this.pacienteModel.create(dto);
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 11000
-      ) {
-        this.logger.warn('Tentativa de cadastrar CPF duplicado');
-        throw new ConflictException('CPF já cadastrado');
-      }
+  async create(dto: Partial<Paciente>) {
+    const novoPaciente = new this.pacienteModel(dto);
 
-      this.logger.error('Erro ao cadastrar paciente', error);
-      throw error;
-    }
+    const salvo = await novoPaciente.save();
+
+    const { senha, ...resultado } = salvo.toObject();
+
+    return resultado;
   }
 
   async findAll(dto: FilterPacienteDto) {
@@ -57,14 +51,16 @@ export class PacienteService {
 
     return this.pacienteModel
       .find(filter)
-      .select('-__v')
+      .select('-senha -__v')
       .sort({ nome: 1 })
       .skip((page - 1) * limit)
       .limit(limit);
   }
 
   async findOne(id: string) {
-    const paciente = await this.pacienteModel.findById(id).select('-__v');
+    const paciente = await this.pacienteModel
+      .findById(id)
+      .select('-senha -__v');
 
     if (!paciente) {
       throw new NotFoundException('Paciente não encontrado');
@@ -74,17 +70,19 @@ export class PacienteService {
   }
 
   async update(id: string, dto: UpdatePacienteDto) {
-    const paciente = await this.pacienteModel.findByIdAndUpdate(
+    const atualizado = await this.pacienteModel.findByIdAndUpdate(
       id,
       { $set: dto },
       { new: true, runValidators: true },
     );
 
-    if (!paciente) {
+    if (!atualizado) {
       throw new NotFoundException('Paciente não encontrado');
     }
 
-    return paciente;
+    const { senha, ...resultado } = atualizado.toObject();
+
+    return resultado;
   }
 
   async reativar(id: string) {

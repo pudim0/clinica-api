@@ -16,12 +16,11 @@ import { CreateConsultaDto } from './dto/create-consulta.dto.js';
 import { FilterConsultaDto } from './dto/filter-consulta.dto.js';
 import { UpdateConsultaDto } from './dto/update-consulta.dto.js';
 import { FinalizarConsultaDto } from './dto/finalizar-consulta.dto.js';
+import { CreateProcedimentoDto } from './dto/create-procedimento.dto.js';
 
 @Controller('consultas')
 export class ConsultaController {
-  constructor(
-    private readonly consultaService: ConsultaService,
-  ) {}
+  constructor(private readonly consultaService: ConsultaService) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -45,10 +44,7 @@ export class ConsultaController {
   }
 
   @Patch(':id/finalizar')
-  async finalizar(
-    @Param('id') id: string,
-    @Body() dto: FinalizarConsultaDto,
-  ) {
+  async finalizar(@Param('id') id: string, @Body() dto: FinalizarConsultaDto) {
     return this.consultaService.finalizar(id, dto.observacoesMedicas);
   }
 
@@ -61,5 +57,16 @@ export class ConsultaController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id') id: string) {
     await this.consultaService.remove(id);
+  }
+  @Post(':id/procedimentos')
+  adicionarProcedimento(
+    @Param('id') id: string,
+    @Body() dto: CreateProcedimentoDto,
+  ) {
+    return this.consultaService.adicionarProcedimento(id, dto);
+  }
+  @Get(':id/prontuario')
+  buscarProntuario(@Param('id') id: string) {
+    return this.consultaService.buscarProntuario(id);
   }
 }

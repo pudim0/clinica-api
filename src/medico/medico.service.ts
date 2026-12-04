@@ -24,24 +24,15 @@ export class MedicoService {
     private readonly consultaModel: Model<ConsultaDocument>,
   ) {}
 
-  async create(dto: CreateMedicoDto) {
-    try {
-      return await this.medicoModel.create(dto);
-    } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 11000
-      ) {
-        this.logger.warn('Tentativa de cadastrar CRM duplicado');
-        throw new ConflictException('CRM já cadastrado');
-      }
+async create(dto: CreateMedicoDto) {
+    const novoMedico = new this.medicoModel(dto);
 
-      this.logger.error('Erro ao cadastrar médico', error);
-      throw error;
-    }
-  }
+    const salvo = await novoMedico.save();
+
+    const { senha, ...resultado } = salvo.toObject();
+
+    return resultado;
+}
 
   async findAll(dto: FilterMedicoDto) {
     const {
@@ -73,14 +64,14 @@ export class MedicoService {
 
     return this.medicoModel
       .find(filter)
-      .select('-__v')
+      .select('-senha -__v')
       .sort({ nome: 1 })
       .skip((page - 1) * limit)
       .limit(limit);
   }
 
   async findOne(id: string) {
-    const medico = await this.medicoModel.findById(id).select('-__v');
+    const medico = await this.medicoModel.findById(id).select('-senha -__v');
 
     if (!medico) {
       throw new NotFoundException('Médico não encontrado');
@@ -90,18 +81,20 @@ export class MedicoService {
   }
 
   async update(id: string, dto: UpdateMedicoDto) {
-    const medico = await this.medicoModel.findByIdAndUpdate(
-      id,
-      { $set: dto },
-      { new: true, runValidators: true },
+    const atualizado = await this.medicoModel.findByIdAndUpdate(
+        id,
+        { $set: dto },
+        { new: true, runValidators: true },
     );
 
-    if (!medico) {
-      throw new NotFoundException('Médico não encontrado');
+    if (!atualizado) {
+        throw new NotFoundException('Médico não encontrado');
     }
 
-    return medico;
-  }
+    const { senha, ...resultado } = atualizado.toObject();
+
+    return resultado;
+}
 
   async remove(id: string) {
     const medico = await this.medicoModel.findById(id);

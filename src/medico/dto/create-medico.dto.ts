@@ -4,6 +4,9 @@ import {
   IsNumber,
   IsString,
   Min,
+  IsEmail,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class CreateMedicoDto {
@@ -15,15 +18,17 @@ export class CreateMedicoDto {
   @IsNotEmpty()
   nome: string;
 
-  @IsEnum([
-    'Cardiologia',
-    'Ortopedia',
-    'Pediatria',
-    'Clínica Geral',
-  ])
+  @IsEnum(['Cardiologia', 'Ortopedia', 'Pediatria', 'Clínica Geral'])
   especialidade: string;
 
   @IsNumber()
   @Min(0)
   valorConsulta: number;
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  senha: string;
 }

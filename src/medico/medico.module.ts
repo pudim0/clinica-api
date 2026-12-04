@@ -9,7 +9,6 @@ import {
   Consulta,
   ConsultaSchema,
 } from '../consulta/schemas/consulta.schema.js';
-
 @Module({
   imports: [
     MongooseModule.forFeature([
@@ -25,5 +24,6 @@ import {
   ],
   controllers: [MedicoController],
   providers: [MedicoService],
+  exports: [MongooseModule],
 })
 export class MedicoModule {}

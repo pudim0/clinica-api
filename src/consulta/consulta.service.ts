@@ -7,8 +7,12 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { Paciente, PacienteDocument } from '../paciente/schemas/paciente.schema.js';
+import {
+  Paciente,
+  PacienteDocument,
+} from '../paciente/schemas/paciente.schema.js';
 import { CreateConsultaDto } from './dto/create-consulta.dto.js';
+import { CreateProcedimentoDto } from './dto/create-procedimento.dto.js';
 import { FilterConsultaDto } from './dto/filter-consulta.dto.js';
 import { UpdateConsultaDto } from './dto/update-consulta.dto.js';
 import { Consulta, ConsultaDocument } from './schemas/consulta.schema.js';
@@ -118,8 +122,7 @@ export class ConsultaService {
       );
     }
 
-    const paciente = await this.pacienteModel.findById(consulta.pacienteId);
-
+    const paciente = await this.pacienteModel.findById(consulta.paciente);
     if (!paciente) {
       throw new BadRequestException(
         'A consulta referencia um paciente inexistente',
@@ -143,7 +146,7 @@ export class ConsultaService {
       );
     }
 
-    await this.pacienteModel.findByIdAndUpdate(consulta.pacienteId, {
+    await this.pacienteModel.findByIdAndUpdate(consulta.paciente, {
       $inc: { totalConsultasRealizadas: 1 },
     });
 
@@ -186,5 +189,43 @@ export class ConsultaService {
     }
 
     await this.consultaModel.findByIdAndDelete(id);
+  }
+  async adicionarProcedimento(id: string, dto: CreateProcedimentoDto) {
+    const consulta = await this.consultaModel.findById(id);
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    if (consulta.status !== 'Agendada') {
+      throw new BadRequestException(
+        'Só é possível adicionar procedimentos em consultas agendadas',
+      );
+    }
+
+    const subtotal = (dto.quantidade ?? 1) * dto.valorUnitario;
+
+    consulta.procedimentosExtras.push({
+      descricao: dto.descricao,
+      quantidade: dto.quantidade ?? 1,
+      valorUnitario: dto.valorUnitario,
+      subtotal,
+    });
+
+    await consulta.save();
+
+    return this.findOne(id);
+  }
+  async buscarProntuario(id: string) {
+    const consulta = await this.consultaModel
+      .findById(id)
+      .populate('paciente', 'nome cpf convenio totalConsultasRealizadas')
+      .populate('medico', 'nome crm especialidade');
+
+    if (!consulta) {
+      throw new NotFoundException('Consulta não encontrada');
+    }
+
+    return consulta;
   }
 }

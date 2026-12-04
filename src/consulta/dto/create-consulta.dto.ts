@@ -15,17 +15,18 @@ export class CreateConsultaDto {
   codigoAtendimento: string;
 
   @IsMongoId()
-  pacienteId: string;
+  paciente: string;
 
   @IsMongoId()
-  medicoId: string;
+  medico: string;
 
   @IsNumber()
   @Min(0)
-  valorCobrado: number;
+  valorBaseConsulta: number;
 
+  @IsOptional()
   @IsEnum(['Agendada', 'Realizada', 'Cancelada'])
-  status: string;
+  status?: string;
 
   @IsOptional()
   @IsBoolean()

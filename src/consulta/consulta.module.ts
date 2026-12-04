@@ -3,11 +3,10 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { ConsultaController } from './consulta.controller.js';
 import { ConsultaService } from './consulta.service.js';
-import {
-  Consulta,
-  ConsultaSchema
-} from './schemas/consulta.schema.js';
-import { Paciente, PacienteSchema } from '../paciente/schemas/paciente.schema.js';
+import { Consulta, ConsultaSchema } from './schemas/consulta.schema.js';
+
+import { PacienteModule } from '../paciente/paciente.module.js';
+import { MedicoModule } from '../medico/medico.module.js';
 
 @Module({
   imports: [
@@ -16,11 +15,9 @@ import { Paciente, PacienteSchema } from '../paciente/schemas/paciente.schema.js
         name: Consulta.name,
         schema: ConsultaSchema,
       },
-      {
-        name: Paciente.name,
-        schema: PacienteSchema,
-      },
     ]),
+    PacienteModule,
+    MedicoModule,
   ],
   controllers: [ConsultaController],
   providers: [ConsultaService],

@@ -54,6 +54,8 @@ describe('MedicoService', () => {
       nome: 'Carlos Souza',
       especialidade: 'Cardiologia',
       valorConsulta: 250,
+      email: 'carlos.souza@example.com',
+      senha: 'senha-segura',
     };
     const medico = { _id: 'doctor-id', ...dto };
     model.create.mockResolvedValue(medico);
@@ -71,6 +73,8 @@ describe('MedicoService', () => {
         nome: 'Carlos Souza',
         especialidade: 'Cardiologia',
         valorConsulta: 250,
+        email: 'carlos.souza@example.com',
+        senha: 'senha-segura',
       }),
     ).rejects.toThrow(new ConflictException('CRM já cadastrado'));
   });
